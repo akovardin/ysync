@@ -68,10 +68,50 @@ void ui_layout(void)
     r_cancel.y = panel_y + panel_h - r_cancel.h - 24;
 }
 
-/* Сколько строк помещается в области списка. */
-static int rows_visible(void)
+/* ==================================================================== */
+/*  ПАГИНАЦИЯ СПИСКА                                                     */
+/* ==================================================================== */
+
+/* Сколько строк помещается в области списка (минимум одна). */
+int ui_rows_visible(void)
 {
-    return (sh - BAR_H - TOOL_H - FOOT_H) / ROW_H;
+    int n = (sh - BAR_H - TOOL_H - FOOT_H) / ROW_H;
+    return n > 0 ? n : 1;
+}
+
+/* Всего страниц (минимум одна — даже если список пуст). */
+int ui_page_count(void)
+{
+    int r = ui_rows_visible();
+    if (g_nbooks <= 0) return 1;
+    return (g_nbooks + r - 1) / r;
+}
+
+/* Текущая страница, нумерация с 1. */
+int ui_page_cur(void)
+{
+    return g_top / ui_rows_visible() + 1;
+}
+
+/* Перейти на страницу (нумерация с 1); значение приводится к допустимому. */
+void ui_page_set(int page)
+{
+    int r = ui_rows_visible();
+    int pages = ui_page_count();
+    if (page < 1) page = 1;
+    if (page > pages) page = pages;
+    g_top = (page - 1) * r;
+    ui_draw();
+}
+
+void ui_page_prev(void)
+{
+    ui_page_set(ui_page_cur() - 1);
+}
+
+void ui_page_next(void)
+{
+    ui_page_set(ui_page_cur() + 1);
 }
 
 static void draw_header(void)
@@ -137,13 +177,19 @@ static void draw_list(void)
 {
     int list_y = BAR_H + TOOL_H;
     int list_h = sh - list_y - FOOT_H;
-    int max_rows = rows_visible();
-    int i;
-    char info[128];
+    int r = ui_rows_visible();
+    int pages = ui_page_count();
+    int page = ui_page_cur();
+    int first, last, i;
+    char info[128], info2[128];
 
-    if (g_nbooks > max_rows && g_top > g_nbooks - max_rows)
-        g_top = g_nbooks - max_rows;
-    if (g_top < 0) g_top = 0;
+    /* Держим начало списка строго на границе страницы. */
+    if (page > pages) page = pages;
+    if (page < 1) page = 1;
+    g_top = (page - 1) * r;
+    first = g_top;
+    last  = g_top + r;
+    if (last > g_nbooks) last = g_nbooks;
 
     FillArea(0, list_y, sw, list_h, C_BG);
 
@@ -154,24 +200,36 @@ static void draw_list(void)
                      ALIGN_CENTER | VALIGN_MIDDLE);
     }
 
-    for (i = 0; i < max_rows; i++) {
+    for (i = 0; i < r; i++) {
         int idx = g_top + i;
         if (idx >= g_nbooks) break;
         draw_row(idx, list_y + i * ROW_H);
     }
 
-    /* Нижняя панель: листание и счётчик. */
+    /* Нижняя панель: постраничное листание и счётчики. */
     FillArea(0, sh - FOOT_H, sw, FOOT_H, C_BAR);
     DrawLine(0, sh - FOOT_H, sw, sh - FOOT_H, C_LINE);
 
-    snprintf(info, sizeof info, "%d из %d",
-             g_nbooks ? (g_top + 1) : 0, g_nbooks);
-    SetFont(f_small, C_MUTED);
-    DrawTextRect(MARGIN, sh - FOOT_H, 320, FOOT_H, info,
+    snprintf(info, sizeof info, "Стр. %d из %d", page, pages);
+    SetFont(f_small, C_FG);
+    DrawTextRect(MARGIN, sh - FOOT_H, 260, FOOT_H, info,
                  ALIGN_LEFT | VALIGN_MIDDLE);
 
-    button_draw(&r_up, "▲", f_text, C_BAR, C_FG);
-    button_draw(&r_down, "▼", f_text, C_BAR, C_FG);
+    {
+        int x2 = MARGIN + 260;
+        int w2 = r_up.x - 8 - x2;      /* сколько места до кнопок */
+        if (g_nbooks > 0 && w2 > 0) {
+            snprintf(info2, sizeof info2, "книги %d–%d из %d",
+                     first + 1, last, g_nbooks);
+            SetFont(f_small, C_MUTED);
+            DrawTextRect(x2, sh - FOOT_H, w2, FOOT_H, info2,
+                         ALIGN_LEFT | VALIGN_MIDDLE);
+        }
+    }
+
+    /* Стрелки «гаснут» на первой/последней странице. */
+    button_draw(&r_up, "▲", f_text, C_BAR, page > 1 ? C_FG : C_LINE);
+    button_draw(&r_down, "▼", f_text, C_BAR, page < pages ? C_FG : C_LINE);
 }
 
 void ui_draw(void)

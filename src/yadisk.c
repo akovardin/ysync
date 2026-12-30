@@ -357,6 +357,7 @@ static void *list_worker(void *arg)
 
     if (ok) {
         g_nbooks = n;
+        g_top = 0;                    /* новый список — показываем первую страницу */
         refresh_downloaded();
         g_job_res = RES_OK;
         ylog("list: получено %d файлов из папки \"%s\"", n, cfg_folder);

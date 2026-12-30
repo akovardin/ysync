@@ -81,15 +81,14 @@ static int handler(int type, int par1, int par2)
             g_status[0] = 0;
             start_job(JOB_DL, -1);
         } else if (in_rect(par1, par2, &r_up)) {
-            if (g_top > 0) { g_top--; ui_draw(); }
+            ui_page_prev();
         } else if (in_rect(par1, par2, &r_down)) {
-            int max_rows = (sh - BAR_H - TOOL_H - FOOT_H) / ROW_H;
-            if (g_top + max_rows < g_nbooks) { g_top++; ui_draw(); }
+            ui_page_next();
         } else {
             /* Клик по строке: кнопка «Скачать» у новых книг либо
                «Открыть» у уже скачанных. */
             int list_y = BAR_H + TOOL_H;
-            int max_rows = (sh - list_y - FOOT_H) / ROW_H;
+            int max_rows = ui_rows_visible();
             int i;
             for (i = 0; i < max_rows; i++) {
                 int idx = g_top + i;
@@ -121,11 +120,12 @@ static int handler(int type, int par1, int par2)
             CloseApp();
         } else if (par1 == IV_KEY_MENU) {
             menu_open();
-        } else if (par1 == IV_KEY_UP) {
-            if (g_top > 0) { g_top--; ui_draw(); }
-        } else if (par1 == IV_KEY_DOWN) {
-            int max_rows = (sh - BAR_H - TOOL_H - FOOT_H) / ROW_H;
-            if (g_top + max_rows < g_nbooks) { g_top++; ui_draw(); }
+        } else if (par1 == IV_KEY_UP || par1 == IV_KEY_LEFT ||
+                   par1 == IV_KEY_PREV) {
+            ui_page_prev();
+        } else if (par1 == IV_KEY_DOWN || par1 == IV_KEY_RIGHT ||
+                   par1 == IV_KEY_NEXT) {
+            ui_page_next();
         } else if (par1 == IV_KEY_OK) {
             g_status[0] = 0;
             start_job(JOB_LIST, -1);

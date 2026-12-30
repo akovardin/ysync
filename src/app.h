@@ -114,7 +114,7 @@ extern int  cfg_insecure;
 /* Список книг. */
 extern book_t g_books[MAX_BOOKS];
 extern int    g_nbooks;
-extern int    g_top;              /* индекс первой видимой строки */
+extern int    g_top;              /* индекс первой строки текущей страницы */
 
 /* Фоновая задача. */
 extern volatile int        g_busy;
@@ -192,6 +192,14 @@ void ui_close_fonts(void);
 void ui_layout(void);
 void ui_draw(void);
 void ui_draw_panel(void);
+
+/* Постраничная навигация по списку книг. */
+int  ui_rows_visible(void);   /* сколько строк помещается на экране */
+int  ui_page_count(void);     /* всего страниц */
+int  ui_page_cur(void);       /* текущая страница (нумерация с 1) */
+void ui_page_set(int page);   /* перейти на страницу (нумерация с 1) */
+void ui_page_prev(void);      /* страница назад */
+void ui_page_next(void);      /* страница вперёд */
 
 /* ==================================================================== */
 /*  menu.c                                                              */
