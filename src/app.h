@@ -135,6 +135,8 @@ extern char g_dl_err[256];
 
 /* Геометрия экрана и «горячие» зоны. */
 extern int  sw, sh;
+extern int  ui_top;   /* отступ сверху под системную панель (статусную строку) */
+extern int  ui_h;     /* высота области приложения (без системной панели) */
 extern irect r_menu, r_refresh, r_all, r_up, r_down, r_cancel;
 extern int   panel_x, panel_y, panel_w, panel_h;
 

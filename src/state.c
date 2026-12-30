@@ -41,6 +41,8 @@ char g_dl_err[256];
 
 /* Геометрия. */
 int  sw, sh;
+int  ui_top;   /* начало области приложения (0: кадр уже сдвинут прошивкой) */
+int  ui_h;     /* высота области приложения (без системной панели) */
 irect r_menu, r_refresh, r_all, r_up, r_down, r_cancel;
 int   panel_x, panel_y, panel_w, panel_h;
 

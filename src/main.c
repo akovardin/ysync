@@ -35,6 +35,10 @@ static int handler(int type, int par1, int par2)
             ylog("init: не удалось создать %s", cfg_localdir);
         ylog("init: устройство=%s платформа=%s прошивка=%s",
              GetDeviceModel(), GetHardwareType(), GetSoftwareVersion());
+
+        /* Включаем системную панель (статусную строку): заряд, Wi-Fi, часы.
+           Резервируем под неё место, чтобы свой интерфейс рисовать ниже. */
+        SetPanelType(PANEL_ENABLED);
         {   /* Проверяем, что в папку вообще можно писать. */
             char probe[640];
             FILE *pf;
@@ -55,6 +59,19 @@ static int handler(int type, int par1, int par2)
     case EVT_SHOW:
         ui_layout();
         ui_draw();
+        {
+            static int logged = 0;
+            if (!logged) {
+                logged = 1;
+                iv_fbinfo *fb = GetTaskFramebufferInfo(GetCurrentTask());
+                ylog("ui: sw=%d sh=%d панель=%d fb=%d тип=%d ui_top=%d "
+                     "ui_h=%d строк=%d позиция=%d сдвиг=%d",
+                     sw, sh, PanelHeight(), PanelHeightFBOffset(),
+                     GetPanelType(), ui_top, ui_h, ui_rows_visible(),
+                     GetThemeInt("panel_position", 0),
+                     fb ? fb->fb_y_offset : -1);
+            }
+        }
         if (!g_autostarted && g_nbooks == 0 && !g_busy) {
             g_autostarted = 1;       /* первый заход — сразу грузим список */
             start_job(JOB_LIST, -1);

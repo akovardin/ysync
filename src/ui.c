@@ -29,18 +29,33 @@ void ui_close_fonts(void)
 
 void ui_layout(void)
 {
+    int ph;
+
     sw = ScreenWidth();
     sh = ScreenHeight();
+
+    /* Системная панель (статусная строка) занимает сверху PanelHeight().
+       При включённой панели прошивка САМА сдвигает кадр приложения вниз на
+       её высоту (PanelHeightFBOffset() == PanelHeight()), т. е. координата
+       y=0 у нас — это уже первая строка ПОД панелью. Поэтому свой отступ
+       добавлять НЕЛЬЗЯ (иначе интерфейс уедет вдвое ниже), а доступную
+       высоту надо ограничить sh - PanelHeight(): всё, что нарисовано ниже,
+       прошивка «заворачивает» наверх и перекрывает статусную строку. */
+    ph = PanelHeight();
+    if (ph < 0) ph = 0;
+    ui_top = 0;
+    ui_h = sh - ph;
+    if (ui_h <= 0) ui_h = sh;
 
     r_menu.flags = 0;
     r_menu.w = 150; r_menu.h = 48;
     r_menu.x = sw - MARGIN - r_menu.w;
-    r_menu.y = (BAR_H - r_menu.h) / 2;
+    r_menu.y = ui_top + (BAR_H - r_menu.h) / 2;
 
     r_refresh.flags = 0;
     r_refresh.w = 260; r_refresh.h = 60;
     r_refresh.x = MARGIN;
-    r_refresh.y = BAR_H + (TOOL_H - r_refresh.h) / 2;
+    r_refresh.y = ui_top + BAR_H + (TOOL_H - r_refresh.h) / 2;
 
     r_all.flags = 0;
     r_all.w = 300; r_all.h = 60;
@@ -50,7 +65,7 @@ void ui_layout(void)
     r_down.flags = 0;
     r_down.w = 90; r_down.h = 52;
     r_down.x = sw - MARGIN - r_down.w;
-    r_down.y = sh - FOOT_H + (FOOT_H - r_down.h) / 2;
+    r_down.y = ui_top + ui_h - FOOT_H + (FOOT_H - r_down.h) / 2;
 
     r_up.flags = 0;
     r_up.w = 90; r_up.h = 52;
@@ -60,7 +75,7 @@ void ui_layout(void)
     panel_w = sw - 2 * MARGIN - 120;
     panel_h = 320;
     panel_x = (sw - panel_w) / 2;
-    panel_y = (sh - panel_h) / 2;
+    panel_y = ui_top + (ui_h - panel_h) / 2;
 
     r_cancel.flags = 0;
     r_cancel.w = 240; r_cancel.h = 64;
@@ -75,7 +90,7 @@ void ui_layout(void)
 /* Сколько строк помещается в области списка (минимум одна). */
 int ui_rows_visible(void)
 {
-    int n = (sh - BAR_H - TOOL_H - FOOT_H) / ROW_H;
+    int n = (ui_h - BAR_H - TOOL_H - FOOT_H) / ROW_H;
     return n > 0 ? n : 1;
 }
 
@@ -117,16 +132,16 @@ void ui_page_next(void)
 static void draw_header(void)
 {
     char info[128];
-    FillArea(0, 0, sw, BAR_H, C_BAR);
-    DrawLine(0, BAR_H - 1, sw, BAR_H - 1, C_LINE);
+    FillArea(0, ui_top, sw, BAR_H, C_BAR);
+    DrawLine(0, ui_top + BAR_H - 1, sw, ui_top + BAR_H - 1, C_LINE);
 
     SetFont(f_title, C_ACCENT);
-    DrawTextRect(MARGIN, 0, sw / 2, BAR_H, APP_NAME,
+    DrawTextRect(MARGIN, ui_top, sw / 2, BAR_H, APP_NAME,
                  ALIGN_LEFT | VALIGN_MIDDLE);
 
     snprintf(info, sizeof info, "%d%%", GetBatteryPower());
     SetFont(f_small, C_FG);
-    DrawTextRect(r_menu.x - 200, 0, 180, BAR_H, info,
+    DrawTextRect(r_menu.x - 200, ui_top, 180, BAR_H, info,
                  ALIGN_RIGHT | VALIGN_MIDDLE);
 
     button_draw(&r_menu, "Меню", f_small, C_BAR, C_FG);
@@ -175,8 +190,9 @@ static void draw_row(int idx, int y)
 
 static void draw_list(void)
 {
-    int list_y = BAR_H + TOOL_H;
-    int list_h = sh - list_y - FOOT_H;
+    int list_y = ui_top + BAR_H + TOOL_H;
+    int list_h = ui_h - BAR_H - TOOL_H - FOOT_H;
+    int foot_y = ui_top + ui_h - FOOT_H;
     int r = ui_rows_visible();
     int pages = ui_page_count();
     int page = ui_page_cur();
@@ -207,12 +223,12 @@ static void draw_list(void)
     }
 
     /* Нижняя панель: постраничное листание и счётчики. */
-    FillArea(0, sh - FOOT_H, sw, FOOT_H, C_BAR);
-    DrawLine(0, sh - FOOT_H, sw, sh - FOOT_H, C_LINE);
+    FillArea(0, foot_y, sw, FOOT_H, C_BAR);
+    DrawLine(0, foot_y, sw, foot_y, C_LINE);
 
     snprintf(info, sizeof info, "Стр. %d из %d", page, pages);
     SetFont(f_small, C_FG);
-    DrawTextRect(MARGIN, sh - FOOT_H, 260, FOOT_H, info,
+    DrawTextRect(MARGIN, foot_y, 260, FOOT_H, info,
                  ALIGN_LEFT | VALIGN_MIDDLE);
 
     {
@@ -222,7 +238,7 @@ static void draw_list(void)
             snprintf(info2, sizeof info2, "книги %d–%d из %d",
                      first + 1, last, g_nbooks);
             SetFont(f_small, C_MUTED);
-            DrawTextRect(x2, sh - FOOT_H, w2, FOOT_H, info2,
+            DrawTextRect(x2, foot_y, w2, FOOT_H, info2,
                          ALIGN_LEFT | VALIGN_MIDDLE);
         }
     }
@@ -234,7 +250,9 @@ static void draw_list(void)
 
 void ui_draw(void)
 {
-    ClearScreen();
+    /* Чистим только область приложения (0…ui_h) — системную панель
+       (статусную строку) не задеваем. */
+    FillArea(0, ui_top, sw, ui_h, C_BG);
     draw_header();
 
     button_draw(&r_refresh, "Обновить", f_text, C_BTN_BG, C_BTN_TXT);
@@ -249,11 +267,15 @@ void ui_draw(void)
         else
             snprintf(info, sizeof info, "Сохранение в: %s", cfg_localdir);
         SetFont(f_small, C_MUTED);
-        DrawTextRect(r_all.x + r_all.w + 20, BAR_H,
+        DrawTextRect(r_all.x + r_all.w + 20, ui_top + BAR_H,
                      sw - (r_all.x + r_all.w) - 20 - MARGIN, TOOL_H,
                      info, ALIGN_LEFT | VALIGN_MIDDLE);
     }
 
+    /* Панель (статусная строка) рисуется в наш же буфер, поэтому перед
+       выводом кадра просим систему перерисовать её поверх: иначе заряд,
+       Wi-Fi и часы могут остаться стёртыми. */
+    DrawPanel(NULL, NULL, NULL, -1);
     FullUpdate();
 }
 
