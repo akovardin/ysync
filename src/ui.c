@@ -131,7 +131,6 @@ void ui_page_next(void)
 
 static void draw_header(void)
 {
-    char info[128];
     FillArea(0, ui_top, sw, BAR_H, C_BAR);
     DrawLine(0, ui_top + BAR_H - 1, sw, ui_top + BAR_H - 1, C_LINE);
 
@@ -139,12 +138,21 @@ static void draw_header(void)
     DrawTextRect(MARGIN, ui_top, sw / 2, BAR_H, APP_NAME,
                  ALIGN_LEFT | VALIGN_MIDDLE);
 
-    snprintf(info, sizeof info, "%d%%", GetBatteryPower());
-    SetFont(f_small, C_FG);
-    DrawTextRect(r_menu.x - 200, ui_top, 180, BAR_H, info,
-                 ALIGN_RIGHT | VALIGN_MIDDLE);
-
+    /* Заряд батареи здесь не рисуем: его показывает системная панель
+       (статусная строка) сверху. */
     button_draw(&r_menu, "Меню", f_small, C_BAR, C_FG);
+}
+
+/* Треугольная «стрелка» (вверх/вниз), нарисованная построчно через
+   FillArea. Не зависит от того, есть ли нужный глиф ▲/▼ в шрифте. */
+static void draw_tri(int cx, int top, int w, int h, int up, int color)
+{
+    int i, ww;
+    for (i = 0; i < h; i++) {
+        ww = up ? (w * (i + 1) / h) : (w * (h - i) / h);
+        if (ww < 1) ww = 1;
+        FillArea(cx - ww / 2, top + i, ww, 1, color);
+    }
 }
 
 static void draw_row(int idx, int y)
@@ -235,7 +243,7 @@ static void draw_list(void)
         int x2 = MARGIN + 260;
         int w2 = r_up.x - 8 - x2;      /* сколько места до кнопок */
         if (g_nbooks > 0 && w2 > 0) {
-            snprintf(info2, sizeof info2, "книги %d–%d из %d",
+            snprintf(info2, sizeof info2, "книги %d-%d из %d",
                      first + 1, last, g_nbooks);
             SetFont(f_small, C_MUTED);
             DrawTextRect(x2, foot_y, w2, FOOT_H, info2,
@@ -243,9 +251,15 @@ static void draw_list(void)
         }
     }
 
-    /* Стрелки «гаснут» на первой/последней странице. */
-    button_draw(&r_up, "▲", f_text, C_BAR, page > 1 ? C_FG : C_LINE);
-    button_draw(&r_down, "▼", f_text, C_BAR, page < pages ? C_FG : C_LINE);
+    /* Кнопки листания. Треугольники рисуем сами (draw_tri): системный
+       шрифт может не содержать глифов «▲»/«▼». Стрелка «гаснет» на
+       первой/последней странице. */
+    button_draw(&r_up, "", f_text, C_BAR, C_FG);
+    draw_tri(r_up.x + r_up.w / 2, r_up.y + (r_up.h - 20) / 2, 34, 20, 1,
+             page > 1 ? C_FG : C_LINE);
+    button_draw(&r_down, "", f_text, C_BAR, C_FG);
+    draw_tri(r_down.x + r_down.w / 2, r_down.y + (r_down.h - 20) / 2, 34, 20, 0,
+             page < pages ? C_FG : C_LINE);
 }
 
 void ui_draw(void)
