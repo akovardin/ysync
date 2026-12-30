@@ -14,6 +14,12 @@
 
 Проверено на **PocketBook InkPad Color 3 (PB743K3)**, прошивка 6.10.
 
+## Внешний вид
+
+<p align="center">
+  <img src="screens/ysync.jpeg" width="380" alt="Приложение ysync на экране PocketBook">
+</p>
+
 ## Что умеет
 
 - Читает список файлов из папки на Яндекс.Диске (по умолчанию — `pocketbook`).
@@ -182,6 +188,8 @@ make unicon    # откатить правку конфига лаунчера (
 │   └── install-icon.sh  установить иконки на читалку + регистрация
 ├── docs/
 │   └── HOWTO.md      шпаргалка по InkView и особенностям читалки
+├── screens/
+│   └── ysync.jpeg    снимок экрана приложения (для README)
 ├── src/
 │   ├── app.h         общие типы, константы, общее состояние (extern)
 │   ├── secrets.h.example  шаблон секретов (secrets.h в .gitignore)
