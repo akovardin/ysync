@@ -180,6 +180,8 @@ make unicon    # откатить правку конфига лаунчера (
 ├── scripts/
 │   ├── prepare-icon.sh  SVG -> build/ysync*.bmp (формат темы)
 │   └── install-icon.sh  установить иконки на читалку + регистрация
+├── docs/
+│   └── HOWTO.md      шпаргалка по InkView и особенностям читалки
 ├── src/
 │   ├── app.h         общие типы, константы, общее состояние (extern)
 │   ├── secrets.h.example  шаблон секретов (secrets.h в .gitignore)
@@ -266,7 +268,7 @@ file build/ysync.app
 
 - REST API Яндекс.Диска: https://yandex.ru/dev/disk/rest
 - Официальный SDK: https://github.com/pocketbook/SDK_6.3.0
-- Шпаргалка по InkView: [`../helloworld/docs/HOWTO.md`](../helloworld/docs/HOWTO.md)
+- Шпаргалка по InkView: [`docs/HOWTO.md`](docs/HOWTO.md)
 
 ## Дисклеймер
 
