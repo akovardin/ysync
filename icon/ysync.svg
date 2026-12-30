@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="122" height="122" viewBox="0 0 122 122">
+  <!-- Плитка приложения в стиле системных desktop_app_* темы Line:
+       чёрный контурный рисунок на белом, толщина штриха 3 px, поле ~20 px. -->
+  <rect width="122" height="122" fill="white"/>
+  <g fill="none" stroke="black" stroke-width="3"
+     stroke-linecap="round" stroke-linejoin="round">
+    <!-- Стрелка вниз — «скачать» -->
+    <path d="M61 20 V41"/>
+    <path d="M49 31 L61 45 L73 31"/>
+    <!-- Книга -->
+    <rect x="40" y="58" width="42" height="46" rx="4" fill="white"/>
+    <path d="M52 58 V104"/>
+  </g>
+</svg>

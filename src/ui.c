@@ -1,0 +1,270 @@
+/*
+ * ui.c — вся отрисовка и геометрия экрана.
+ *
+ * Экран состоит из шапки, панели инструментов, списка книг и нижней
+ * панели с листанием. Поверх списка рисуется панель прогресса (ui_draw_panel).
+ *
+ * Всё рисуется в off-screen буфер и выводится на экран только по команде
+ * FullUpdate() (полный кадр) или PartialUpdate(x,y,w,h) (область).
+ */
+#include "app.h"
+
+#include <stdio.h>
+
+void ui_load_fonts(void)
+{
+    f_title = OpenFont(DEFAULTFONTB, 32, 1);
+    f_text  = OpenFont(DEFAULTFONT, 30, 1);
+    f_small = OpenFont(DEFAULTFONT, 24, 1);
+    f_bold  = OpenFont(DEFAULTFONTB, 30, 1);
+}
+
+void ui_close_fonts(void)
+{
+    if (f_title) CloseFont(f_title);
+    if (f_text)  CloseFont(f_text);
+    if (f_small) CloseFont(f_small);
+    if (f_bold)  CloseFont(f_bold);
+}
+
+void ui_layout(void)
+{
+    sw = ScreenWidth();
+    sh = ScreenHeight();
+
+    r_menu.flags = 0;
+    r_menu.w = 150; r_menu.h = 48;
+    r_menu.x = sw - MARGIN - r_menu.w;
+    r_menu.y = (BAR_H - r_menu.h) / 2;
+
+    r_refresh.flags = 0;
+    r_refresh.w = 260; r_refresh.h = 60;
+    r_refresh.x = MARGIN;
+    r_refresh.y = BAR_H + (TOOL_H - r_refresh.h) / 2;
+
+    r_all.flags = 0;
+    r_all.w = 300; r_all.h = 60;
+    r_all.x = MARGIN + r_refresh.w + 12;
+    r_all.y = r_refresh.y;
+
+    r_down.flags = 0;
+    r_down.w = 90; r_down.h = 52;
+    r_down.x = sw - MARGIN - r_down.w;
+    r_down.y = sh - FOOT_H + (FOOT_H - r_down.h) / 2;
+
+    r_up.flags = 0;
+    r_up.w = 90; r_up.h = 52;
+    r_up.x = r_down.x - 12 - r_up.w;
+    r_up.y = r_down.y;
+
+    panel_w = sw - 2 * MARGIN - 120;
+    panel_h = 320;
+    panel_x = (sw - panel_w) / 2;
+    panel_y = (sh - panel_h) / 2;
+
+    r_cancel.flags = 0;
+    r_cancel.w = 240; r_cancel.h = 64;
+    r_cancel.x = panel_x + (panel_w - r_cancel.w) / 2;
+    r_cancel.y = panel_y + panel_h - r_cancel.h - 24;
+}
+
+/* Сколько строк помещается в области списка. */
+static int rows_visible(void)
+{
+    return (sh - BAR_H - TOOL_H - FOOT_H) / ROW_H;
+}
+
+static void draw_header(void)
+{
+    char info[128];
+    FillArea(0, 0, sw, BAR_H, C_BAR);
+    DrawLine(0, BAR_H - 1, sw, BAR_H - 1, C_LINE);
+
+    SetFont(f_title, C_ACCENT);
+    DrawTextRect(MARGIN, 0, sw / 2, BAR_H, APP_NAME,
+                 ALIGN_LEFT | VALIGN_MIDDLE);
+
+    snprintf(info, sizeof info, "%d%%", GetBatteryPower());
+    SetFont(f_small, C_FG);
+    DrawTextRect(r_menu.x - 200, 0, 180, BAR_H, info,
+                 ALIGN_RIGHT | VALIGN_MIDDLE);
+
+    button_draw(&r_menu, "Меню", f_small, C_BAR, C_FG);
+}
+
+static void draw_row(int idx, int y)
+{
+    book_t *b = &g_books[idx];
+    irect rd, rb;
+    char sz[48];
+
+    rd.flags = 0;
+    rd.x = MARGIN; rd.y = y;
+    rd.w = sw - 2 * MARGIN; rd.h = ROW_H;
+    FillAreaRect(&rd, (idx & 1) ? C_ROW_ALT : C_BG);
+    DrawLine(rd.x, rd.y + rd.h - 1, rd.x + rd.w, rd.y + rd.h - 1, C_LINE);
+
+    rb.flags = 0;
+    rb.w = BTN_W; rb.h = BTN_H;
+    rb.x = sw - MARGIN - BTN_W;
+    rb.y = y + (ROW_H - BTN_H) / 2;
+
+    if (b->is_dir) {
+        SetFont(f_small, C_MUTED);
+        DrawTextRect(rb.x, rb.y, rb.w, rb.h, "папка",
+                     ALIGN_CENTER | VALIGN_MIDDLE);
+    } else if (b->downloaded) {
+        button_draw(&rb, "Открыть", f_small, C_OK, C_BTN_TXT);
+    } else {
+        button_draw(&rb, "Скачать", f_small, C_BTN_BG, C_BTN_TXT);
+    }
+
+    SetFont(f_text, C_FG);
+    DrawTextRect(MARGIN + 14, y + 8,
+                 rb.x - MARGIN - 28, ROW_H - 44,
+                 b->name, ALIGN_LEFT | VALIGN_TOP);
+
+    if (!b->is_dir) {
+        fmt_size(b->size, sz, sizeof sz);
+        SetFont(f_small, C_MUTED);
+        DrawTextRect(MARGIN + 14, y + ROW_H - 36,
+                     rb.x - MARGIN - 28, 28,
+                     sz, ALIGN_LEFT | VALIGN_TOP);
+    }
+}
+
+static void draw_list(void)
+{
+    int list_y = BAR_H + TOOL_H;
+    int list_h = sh - list_y - FOOT_H;
+    int max_rows = rows_visible();
+    int i;
+    char info[128];
+
+    if (g_nbooks > max_rows && g_top > g_nbooks - max_rows)
+        g_top = g_nbooks - max_rows;
+    if (g_top < 0) g_top = 0;
+
+    FillArea(0, list_y, sw, list_h, C_BG);
+
+    if (g_nbooks == 0) {
+        SetFont(f_text, C_MUTED);
+        DrawTextRect(0, list_y, sw, list_h,
+                     "Список пуст.\nНажмите «Обновить».",
+                     ALIGN_CENTER | VALIGN_MIDDLE);
+    }
+
+    for (i = 0; i < max_rows; i++) {
+        int idx = g_top + i;
+        if (idx >= g_nbooks) break;
+        draw_row(idx, list_y + i * ROW_H);
+    }
+
+    /* Нижняя панель: листание и счётчик. */
+    FillArea(0, sh - FOOT_H, sw, FOOT_H, C_BAR);
+    DrawLine(0, sh - FOOT_H, sw, sh - FOOT_H, C_LINE);
+
+    snprintf(info, sizeof info, "%d из %d",
+             g_nbooks ? (g_top + 1) : 0, g_nbooks);
+    SetFont(f_small, C_MUTED);
+    DrawTextRect(MARGIN, sh - FOOT_H, 320, FOOT_H, info,
+                 ALIGN_LEFT | VALIGN_MIDDLE);
+
+    button_draw(&r_up, "▲", f_text, C_BAR, C_FG);
+    button_draw(&r_down, "▼", f_text, C_BAR, C_FG);
+}
+
+void ui_draw(void)
+{
+    ClearScreen();
+    draw_header();
+
+    button_draw(&r_refresh, "Обновить", f_text, C_BTN_BG, C_BTN_TXT);
+    button_draw(&r_all, "Скачать все", f_text, C_BTN_BG, C_BTN_TXT);
+
+    draw_list();
+
+    {
+        char info[360];
+        if (g_status[0])
+            snprintf(info, sizeof info, "%s", g_status);
+        else
+            snprintf(info, sizeof info, "Сохранение в: %s", cfg_localdir);
+        SetFont(f_small, C_MUTED);
+        DrawTextRect(r_all.x + r_all.w + 20, BAR_H,
+                     sw - (r_all.x + r_all.w) - 20 - MARGIN, TOOL_H,
+                     info, ALIGN_LEFT | VALIGN_MIDDLE);
+    }
+
+    FullUpdate();
+}
+
+/* Панель прогресса/статуса поверх списка. */
+void ui_draw_panel(void)
+{
+    irect r;
+    char line[300];
+
+    r.flags = 0;
+    r.x = panel_x; r.y = panel_y; r.w = panel_w; r.h = panel_h;
+    FillAreaRect(&r, C_PANEL);
+    DrawRect(r.x, r.y, r.w, r.h, C_ACCENT);
+    DrawRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, C_ACCENT);
+
+    if (g_job_kind == JOB_LIST) {
+        SetFont(f_text, C_FG);
+        DrawTextRect(panel_x, panel_y + 20, panel_w, 60,
+                     "Загрузка списка…", ALIGN_CENTER | VALIGN_MIDDLE);
+        PartialUpdate(panel_x, panel_y, panel_w, panel_h);
+        return;
+    }
+
+    /* скачивание */
+    snprintf(line, sizeof line, "%s", g_dl_name[0] ? g_dl_name : "…");
+    SetFont(f_text, C_FG);
+    DrawTextRect(panel_x + 20, panel_y + 16, panel_w - 40, 80,
+                 line, ALIGN_CENTER | VALIGN_MIDDLE);
+
+    if (g_dl_total_n > 1) {
+        snprintf(line, sizeof line, "Книга %d из %d",
+                 g_dl_done + 1, g_dl_total_n);
+        SetFont(f_small, C_MUTED);
+        DrawTextRect(panel_x, panel_y + 96, panel_w, 30, line,
+                     ALIGN_CENTER | VALIGN_MIDDLE);
+    }
+
+    /* полоса прогресса */
+    {
+        int bx = panel_x + 30, by = panel_y + 140, bw = panel_w - 60, bh = 26;
+        int filled = 0;
+        char pct[64];
+        if (g_dl_size > 0)
+            filled = (int)((double)bw * (double)g_dl_got / (double)g_dl_size);
+        if (filled < 0) filled = 0;
+        if (filled > bw) filled = bw;
+
+        FillArea(bx, by, bw, bh, C_BG);
+        DrawRect(bx, by, bw, bh, C_LINE);
+        FillArea(bx + 1, by + 1, filled > 1 ? filled - 1 : 0, bh - 2, C_ACCENT);
+
+        {
+            char a[24], b[24];
+            fmt_size(g_dl_got, a, sizeof a);
+            if (g_dl_size > 0) {
+                fmt_size(g_dl_size, b, sizeof b);
+                snprintf(pct, sizeof pct, "%ld%%   %s из %s",
+                         (long)(100 * g_dl_got / g_dl_size), a, b);
+            } else {
+                snprintf(pct, sizeof pct, "%s", a);
+            }
+        }
+        SetFont(f_small, C_FG);
+        DrawTextRect(panel_x, by + bh + 8, panel_w, 30, pct,
+                     ALIGN_CENTER | VALIGN_MIDDLE);
+    }
+
+    button_draw(&r_cancel, g_cancel ? "Отмена…" : "Отмена", f_text,
+                C_BTN_BG, C_BTN_TXT);
+
+    PartialUpdate(panel_x, panel_y, panel_w, panel_h);
+}

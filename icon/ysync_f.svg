@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="122" height="122" viewBox="0 0 122 122">
+  <!-- «Нажатая» плитка: тот же рисунок белым по чёрному кругу — так выглядят
+       системные desktop_app_* иконки темы Line в фокусе. -->
+  <circle cx="61" cy="61" r="61" fill="black"/>
+  <g fill="none" stroke="white" stroke-width="3"
+     stroke-linecap="round" stroke-linejoin="round">
+    <path d="M61 20 V41"/>
+    <path d="M49 31 L61 45 L73 31"/>
+    <rect x="40" y="58" width="42" height="46" rx="4" fill="black"/>
+    <path d="M52 58 V104"/>
+  </g>
+</svg>
